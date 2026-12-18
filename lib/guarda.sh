@@ -5,7 +5,7 @@
 pid_do_dsh() {
   local bin="${DSH_BIN:-/usr/local/bin/dsh}" d c
   for d in /proc/[0-9]*; do
-    c=$(tr '\0' ' ' < "$d/cmdline" 2>/dev/null) || continue
+    c=$( { tr '\0' ' ' < "$d/cmdline"; } 2>/dev/null ) || continue
     case "$c" in
       *"$bin web"*) echo "${d#/proc/}"; return 0 ;;
     esac

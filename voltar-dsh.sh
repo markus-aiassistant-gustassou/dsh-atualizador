@@ -1,18 +1,19 @@
 #!/usr/bin/env bash
 # voltar-dsh.sh — reinstala uma versão anterior do DSH e reinicia.
 # Uso, de fora do DSH (no host):
-#   podman exec -it $(hostname) bash /root/Ambiente/bin/voltar-dsh.sh 0.2.2-rc.5
+#   podman exec -it deepseek-harness bash /root/Ambiente/bin/voltar-dsh.sh 0.2.2-rc.5
 # Sem argumento, usa a versão estável publicada (canal latest).
 
 set -uo pipefail
 
-AQUI="$(cd "$(dirname "$0")" && pwd)"
+AQUI="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
 . "$AQUI/lib/guarda.sh" 2>/dev/null || true
 
 BIN="${DSH_BIN:-/usr/local/bin/dsh}"
 NPM="${DSH_NPM:-/usr/local/bin/npm}"
 NODE="${DSH_NODE:-/usr/local/bin/node}"
 VERSAO="${1:-}"
+CONTAINER="${DSH_CONTAINER:-deepseek-harness}"
 
 if [ -z "$VERSAO" ]; then
   VERSAO="$("$NODE" "$AQUI/lib/npm-info.mjs" versao latest 2>/dev/null)" || {
@@ -30,7 +31,7 @@ esac
 
 if rodando_dentro_do_dsh 2>/dev/null; then
   echo "este script está rodando dentro do DSH; rode de fora:"
-  echo "  podman exec -it \$(hostname) bash $0 $VERSAO"
+  echo "  podman exec -it $CONTAINER bash $0 $VERSAO"
   exit 1
 fi
 

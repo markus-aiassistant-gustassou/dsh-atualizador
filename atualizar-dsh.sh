@@ -17,7 +17,7 @@
 
 set -uo pipefail
 
-AQUI="$(cd "$(dirname "$0")" && pwd)"
+AQUI="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
 LIB="$AQUI/lib/npm-info.mjs"
 
 DSH_HOME="${DSH_HOME:-/root/.dsh}"
@@ -27,6 +27,7 @@ NODE="${DSH_NODE:-/usr/local/bin/node}"
 NPM="${DSH_NPM:-/usr/local/bin/npm}"
 DIR_PERFIL="$DSH_HOME/profiles/$PERFIL"
 PORTA_ENSAIO=3099
+CONTAINER="${DSH_CONTAINER:-deepseek-harness}"
 
 ALVO=""
 CANAL=""
@@ -218,7 +219,7 @@ fi
 if [ "$APLICAR" = "0" ]; then
   titulo "6/6 · Nada foi alterado"
   echo "Para aplicar depois de conferir, rode de fora do DSH:"
-  echo "  podman exec -it \$(hostname) bash /root/Ambiente/bin/atualizar-dsh.sh $ALVO --aplicar"
+  echo "  podman exec -it $CONTAINER bash /root/Ambiente/bin/atualizar-dsh.sh $ALVO --aplicar"
   [ "$BLOQUEADOS" != "0" ] && echo "  (acrescente --forcar para aplicar mesmo com plugins bloqueados)"
   exit 0
 fi
@@ -232,7 +233,7 @@ PID_DSH="$(pid_do_dsh || true)"
 if rodando_dentro_do_dsh; then
   vermelho "este script está rodando DENTRO do DSH (pid ${PID_DSH:-?})."
   echo "Rode de fora, pelo host:"
-  echo "  podman exec -it \$(hostname) bash $0 $ALVO --aplicar"
+  echo "  podman exec -it $CONTAINER bash $0 $ALVO --aplicar"
   exit 1
 fi
 

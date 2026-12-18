@@ -19,11 +19,14 @@ Este projeto separa a atualização em duas fases: **preparar** e **aplicar**.
 bash /root/Ambiente/bin/atualizar-dsh.sh
 
 # aplicar: precisa rodar de fora do DSH
-podman exec -it $(hostname) bash /root/Ambiente/bin/atualizar-dsh.sh --aplicar
+podman exec -it deepseek-harness bash /root/Ambiente/bin/atualizar-dsh.sh --aplicar
 ```
 
 Sem versão, segue o canal da versão instalada: pré-lançamento usa `next`, versão
 estável usa `latest`.
+
+O container se chama `deepseek-harness`. Quando o agente está dentro do container,
+ele aplica pelo vigia do Windows e pela WSL, como a skill explica.
 
 | Opção | Efeito |
 |---|---|
@@ -50,7 +53,8 @@ Nada disso toca na instalação real. O temporário é apagado ao sair.
 ## O que a fase de aplicar faz
 
 Recusa rodar de dentro do DSH, porque derrubar o processo fecharia o turno da
-conversa. Quando roda de fora:
+conversa. Quando roda de fora, ele repete antes as fases 1 a 5 (auditoria e
+ensaio), o que leva alguns minutos; a versão antiga segue no ar até o backup:
 
 1. Faz backup do `DSH_HOME` em `/root/dsh-backup-<versao>-<data>.tar.gz`.
 2. Instala a versão fixa com `npm install -g`.
@@ -62,7 +66,7 @@ conversa. Quando roda de fora:
 ## Volta
 
 ```bash
-podman exec -it $(hostname) bash /root/Ambiente/bin/voltar-dsh.sh 0.2.2-rc.5
+podman exec -it deepseek-harness bash /root/Ambiente/bin/voltar-dsh.sh 0.2.2-rc.5
 ```
 
 O formato das sessões é o mesmo desde a linha 0.2.2, então voltar não perde
