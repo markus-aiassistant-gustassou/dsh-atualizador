@@ -35,6 +35,12 @@ Sem versão, o script segue o canal da versão instalada: pré-lançamento usa `
 versão estável usa `latest`. Aceita `--canal next|latest`, uma versão explícita como
 `0.4.0-rc.1`, e `--forcar` para virar mesmo com plugin bloqueado.
 
+Antes de tratar um pedido como versão estável, confira os canais no npm
+(`npm view @deepseek-ai/dsh dist-tags`). Na virada de 27/12/2026, o pedido
+"saiu a 4.0" era a `0.4.0-rc.1`: não havia `4.0.0` publicada e `latest` e
+`next` apontavam para esse rc. Versão alvo se confirma no registro, não no
+nome falado.
+
 ### Pelo agente, dentro do container
 
 O container não tem `podman`. O agente prepara normalmente, com o mesmo comando,
@@ -63,6 +69,36 @@ ls -ld /tmp/dsh-atualizador-*
 ```
 
 Só conclua que falhou quando o processo sumir sem a versão nova no ar.
+
+## Antes da virada: resolver os bloqueados
+
+A auditoria da fase 3 separa dois tipos de bloqueio. Tratar cada um no lugar
+certo vale mais que forçar a virada.
+
+- **Versão publicada que aceita o alvo:** edite a dependência em
+  `profiles/<perfil>/package.json` e rode `pnpm install` nesse diretório.
+  Faça backup de `package.json` e `pnpm-lock.yaml` antes. Não use
+  `remove_bundle` nem instalação forçada pelo `plugin_manager` para trocar
+  versão de bundle: os dois apagam a configuração do plugin em
+  `cordis.patch.yml`. O `pnpm install` pode acrescentar entradas em
+  `minimumReleaseAgeExclude` no `pnpm-workspace.yaml` e relatar avisos de
+  peer; o que vale é o código de saída 0 e as versões conferidas em
+  `node_modules/<pacote>/package.json`. Na virada para a 0.4.0-rc.1 foram
+  cinco assim (rewind, config-manager, dshmarket, notify-me e
+  archive-manager), e o ensaio seguinte mostrou zero bloqueados.
+- **Plugin que só aceita o DSH novo:** ele fica inativo até a virada, e isso
+  é esperado. Se a operação for abortada antes de aplicar, volte a
+  dependência anterior no `package.json` do perfil e rode `pnpm install` de
+  novo, senão o perfil fica com um plugin recusado pela versão antiga.
+- **Plugin local (`link:`) com faixa velha:** alargue `engines.dsh` para
+  cobrir a versão antiga e a nova (na virada da 0.4.0-rc.1,
+  `>=0.3.0-rc.4 <0.5.0-0`), rode os testes do plugin e só commite depois de
+  conferir o plugin no ar na versão nova. Antes de alargar, leia os guias de
+  atualização do tarball alvo (`docs/upgrade-guide/README.md` no pacote
+  `@deepseek-ai/dsh@<alvo>`, pastas de `v<versao-atual>` até a véspera do
+  alvo) e procure no código do plugin as superfícies removidas ou renomeadas
+  que eles citam. Faixa declarada velha com código que não usa nada do que
+  mudou é declaração atrasada; uso de superfície removida exige migração.
 
 ## Aplicar pelo agente (dentro do container)
 
@@ -152,6 +188,23 @@ backup novo em `/root/dsh-backup-<versao-antiga>-<data>.tar.gz`, dump com códig
 e zero linhas de bundle recusado. O log do worker também deve terminar com
 `=== fim exit=0 ===`.
 
+Logo depois da virada, um `--version` pode responder 127 com
+`/usr/local/bin/dsh: No such file or directory` na primeira tentativa, com o
+atalho ainda assentando. Não conclua falha por isso: leia o fim do log do
+worker e o `npm list -g`, confira `ls -la /usr/local/bin/dsh` e repita a
+checagem. Procure o processo novo pelo pid que o log anuncia, não por
+`ps ... | head`, que corta a lista e pode mostrar só processo velho. O log
+em `entregas/` pode voltar com acentos embaralhados; a estrutura e a linha
+de saída continuam legíveis e são o que importa.
+
+Para conferir um plugin local no ar, o caminho direto pela porta 3079 pode
+devolver `401 unauthorized` na portaria do próprio DSH mesmo com o token
+certo, e isso não é falha do plugin. Teste a rota via proxy 3080 com o
+Basic Auth do ambiente (usuário e senha em `PROXY_USERNAME` e
+`PROXY_PASSWORD` de `/proc/1/environ`, sem imprimir os valores). Uma rota
+`/health` que devolve 200 com a versão do plugin prova o plugin montado na
+versão nova.
+
 ## Armadilhas que já custaram tempo
 
 - **Atalho em `bin` é symlink.** `/root/Ambiente/bin/atualizar-dsh.sh` aponta para
@@ -182,6 +235,15 @@ e zero linhas de bundle recusado. O log do worker também deve terminar com
   risco, não consertar.
 - **Perfil pode resolver outra cópia.** Se a versão auditada não bater com a que o
   DSH mostra, confira o destino do atalho em `profiles/<perfil>/node_modules`.
+- **Aviso "ponte sem sinal" no `win-exec` não é falha.** O ajudante avisa
+  quando o resultado mais recente na pasta passa de 6 horas, mas o comando
+  ainda executa e volta pelo vigia. Julgue pelo resultado que volta (código
+  de saída e saída esperada), não pelo aviso.
+- **Aviso de scripts de instalação no `npm install -g` não manda reinstalar.**
+  Na 0.4.0-rc.1 o npm avisou que quatro pacotes têm scripts ainda não
+  cobertos por `allowScripts` e a virada concluiu bem mesmo assim. Rode de
+  novo com permissão de scripts só se houver evidência de que algo não subiu
+  por causa disso.
 
 ## Volta
 
@@ -191,9 +253,12 @@ podman exec -it deepseek-harness bash /root/Ambiente/bin/voltar-dsh.sh 0.3.0-rc.
 
 O `voltar-dsh.sh` pergunta confirmação no terminal (`s`/`S`/`sim`), então precisa
 de um terminal interativo (`-it`). O backup de cada virada fica em
-`/root/dsh-backup-<versao>-<data>.tar.gz`. O formato das sessões é o mesmo desde a
-linha 0.2.2, então voltar não perde histórico; mesmo assim, restaure o backup se
-a versão nova tiver gravado dados de plugin.
+`/root/dsh-backup-<versao>-<data>.tar.gz`. O formato das sessões é o mesmo
+desde a linha 0.2.2, então voltar não perde histórico de sessões. Mas a
+0.4.0 migrou os domínios `workspace` e `schedule` para a versão 3 de
+armazenamento, e uma versão anterior recusa o arquivo já reescrito. Se a
+versão nova chegou a rodar e gravar esses dados, voltar só o binário não
+basta: restaure o backup do `DSH_HOME` da virada.
 
 ## Ao terminar, reporte
 
