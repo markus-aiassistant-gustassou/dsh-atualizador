@@ -216,6 +216,12 @@ else
   printf '%s\n' "$PLANO"
 fi
 
+# Ramos próprios no fork do deepseek-harness: avisar o que precisa ser migrado.
+if [ -f "$AQUI/lib/ramos.mjs" ]; then
+  echo
+  "$NODE" "$AQUI/lib/ramos.mjs" listar "$ALVO" 2>&1 || true
+fi
+
 if [ "$APLICAR" = "0" ]; then
   titulo "6/6 · Nada foi alterado"
   echo "Para aplicar depois de conferir, rode de fora do DSH:"

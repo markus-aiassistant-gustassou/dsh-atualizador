@@ -46,7 +46,9 @@ ele aplica pelo vigia do Windows e pela WSL, como a skill explica.
 4. Copia o `DSH_HOME`, religa os atalhos de plugins locais que quebram na cópia,
    instala a versão alvo em `/tmp`, compõe o perfil e sobe a instância de ensaio
    numa porta alternativa.
-5. Emite o veredito: quantos plugins bloqueiam e para que versão subir cada um.
+5. Emite o veredito: quantos plugins bloqueiam e para que versão subir cada um,
+   e lista os ramos próprios do fork do deepseek-harness (os que já estão no
+   alvo e os que precisam migrar).
 
 Nada disso toca na instalação real. O temporário é apagado ao sair.
 
@@ -62,6 +64,24 @@ ensaio), o que leva alguns minutos; a versão antiga segue no ar até o backup:
    bloqueios do que a auditoria previu.
 4. Derruba só o DSH e sobe de novo, deixando o container de pé, para que ainda dê
    para entrar com `podman exec` e voltar.
+
+## Migrar ramos próprios do deepseek-harness
+
+O fork `markus-aiassistant-gustassou/deepseek-harness` tem ramos com correções
+nossas. Para reaplicá-los numa versão nova, à parte do preparo:
+
+```bash
+# lista os ramos próprios e diz quais precisam migrar
+node /root/Ambiente/dsh-atualizador/lib/ramos.mjs listar 0.4.0-rc.1
+
+# reaplica os commits próprios sobre a versão alvo (um ramo ou todos)
+node /root/Ambiente/dsh-atualizador/lib/ramos.mjs migrar 0.4.0-rc.1 fix/commentary-as-reasoning
+```
+
+`listar` só consulta e sai com código 0. `migrar` trabalha num clone
+descartável em `/tmp`, cria a branch `migracao/<ramo>-<alvo>` e imprime o
+comando de push, mas **não publica nada**: não faz push e não abre pull request.
+Um conflito para o ramo e deixa o clone em `/tmp` para inspeção.
 
 ## Volta
 
@@ -91,4 +111,5 @@ roda a fase de preparo e reporta, sem aplicar.
 | `voltar-dsh.sh` | reinstala uma versão e reinicia |
 | `lib/npm-info.mjs` | consulta de versão e auditoria de compatibilidade |
 | `lib/guarda.sh` | descobre o pid do DSH e se o script está dentro dele |
+| `lib/ramos.mjs` | lista os ramos próprios do fork e migra para a versão alvo |
 | `skill/SKILL.md` | a skill |

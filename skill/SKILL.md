@@ -55,7 +55,7 @@ em "Aplicar pelo agente (dentro do container)".
 | 2 | Resolve a versão pelo canal e compara com a instalada | versão alvo faz sentido |
 | 3 | Audita os bundles do perfil contra o alvo | lista de BLOQUEADO |
 | 4 | Copia o `DSH_HOME`, instala o alvo em `/tmp`, compõe e sobe na 3099 | "a instância de ensaio respondeu" |
-| 5 | Veredito e plano de plugins | quantos bloqueiam e para onde subir |
+| 5 | Veredito, plano de plugins e ramos próprios do fork | quantos bloqueiam, para onde subir e quais ramos precisam migrar |
 | 6 | Com `--aplicar`: backup, instala, confere e reinicia | versão no ar e página respondendo |
 
 `--aplicar` não pula as fases 1 a 5. Ele refaz a auditoria e o ensaio completo
@@ -204,6 +204,60 @@ Basic Auth do ambiente (usuário e senha em `PROXY_USERNAME` e
 `PROXY_PASSWORD` de `/proc/1/environ`, sem imprimir os valores). Uma rota
 `/health` que devolve 200 com a versão do plugin prova o plugin montado na
 versão nova.
+
+## Ramos próprios do deepseek-harness
+
+O DSH é um projeto de fora, mas o fork na conta Markus
+(`markus-aiassistant-gustassou/deepseek-harness`) tem ramos com correções
+nossas. Quando sai uma versão nova, esses ramos não vão sozinhos para ela.
+Na fase 5 do preparo, depois do bloco de plugins bloqueados, o script roda
+`node lib/ramos.mjs listar <versao-alvo>` e imprime um trecho "Ramos próprios
+no fork", dizendo, para cada ramo fora de `master` e `main`, o sha curto, a
+data, quantos commits próprios ele tem e se "já está no alvo" ou "precisa
+migrar".
+
+Os dois comandos, chamados à parte:
+
+```bash
+# lista os ramos próprios e diz quais precisam migrar
+node /root/Ambiente/dsh-atualizador/lib/ramos.mjs listar 0.4.0-rc.1
+
+# reaplica os commits próprios do ramo sobre a versão alvo (um ramo ou todos)
+node /root/Ambiente/dsh-atualizador/lib/ramos.mjs migrar 0.4.0-rc.1 fix/commentary-as-reasoning
+```
+
+- `listar` só consulta: pergunta ao GitHub quais ramos existem no fork e
+  compara cada um com a tag `dsh-v<alvo>` e com o master do upstream. Sem token
+  em `/root/Ambiente/.gh-token.json` ou sem rede, imprime um aviso e sai com
+  código 0, sem interromper o preparo.
+- `migrar` faz um clone descartável em `/tmp`, baixa a tag `dsh-v<alvo>` do
+  upstream e, para cada ramo (ou só o ramo informado), aplica os commits
+  próprios sobre a tag, um por um, numa branch local
+  `migracao/<ramo>-<alvo>`. Com sucesso, imprime o comando exato de push.
+  Num conflito, lista os arquivos em conflito e para aquele ramo (código 2); o
+  clone fica em `/tmp` para inspeção.
+
+`migrar` **não publica nada**: não faz push e não abre pull request. Ele só
+monta o ramo migrado num clone temporário. Para publicar, rode o comando que o
+script imprime, com o cabeçalho de git da skill `github-markus` (o mesmo que o
+script usa, com a chave SSH e as opções de `GIT_SSH_COMMAND`). O comando tem a
+forma `git -C <clone> push origin HEAD:refs/heads/migracao/<ramo>-<alvo>`.
+Se o ramo for publicado com outro nome, como o
+`fix/commentary-as-reasoning-0.4.0`, troque o destino do push.
+
+Depois do push, confira os hashes, como antes de declarar qualquer envio:
+
+```bash
+git -C <clone> rev-parse HEAD
+git -C <clone> ls-remote origin refs/heads/<ramo-publicado>
+```
+
+Os dois valores precisam ser iguais. Com o mesmo hash, o ramo está no fork e
+pode abrir o pull request para o upstream.
+
+Exemplo real: o ramo `fix/commentary-as-reasoning` (correção do modo de
+pensamento do Muse Ember) foi migrado para a 0.4.0-rc.1 pelo `migrar` e o ramo
+publicado no fork ficou `fix/commentary-as-reasoning-0.4.0`.
 
 ## Armadilhas que já custaram tempo
 
